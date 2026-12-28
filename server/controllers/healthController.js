@@ -22,7 +22,7 @@ export const checkHealth = async (req, res) => {
   const [database, photos] = await Promise.all([
     test(async () => {
       await connectDB();
-      accounts = await User.countDocuments({ isBot: { $ne: true }, isGuest: { $ne: true } });
+      accounts = await User.countDocuments();
     }),
     test(() => cloudinary.api.ping()),
   ]);

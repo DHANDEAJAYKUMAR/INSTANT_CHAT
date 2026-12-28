@@ -50,10 +50,10 @@ export const AuthProvider = ({ children }) => {
     }
   }, [userId])
 
-  // "way" is login, signup or demo.
+  // "way" is login or signup.
   const enter = async (way, details) => {
     const data = await callServer('post', `/api/auth/${way}`, details)
-    saveToken(data.token, data.user.isGuest)
+    saveToken(data.token)
     setUser(data.user)
   }
 

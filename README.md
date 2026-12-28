@@ -4,7 +4,7 @@ A one-to-one chat website. A message reaches the other person the moment it is s
 
 **Live site:** https://instant-chat-frontend-side.vercel.app/
 
-You can test it without an account: press **Try demo**, and a bot answers your messages.
+To test it, create two accounts and open them in two tabs. A message from one tab reaches the other tab at once.
 
 **Video of the first version:** https://drive.google.com/file/d/13scE17wpIXxGR5eGrWZ2UMwdS0512GYI/view
 
@@ -18,7 +18,7 @@ You can test it without an account: press **Try demo**, and a bot answers your m
 - See how many messages are unread, for each person and in the browser tab.
 - One tick when a message is saved, two gold ticks when it is seen.
 - Change your name, photo and bio.
-- Guest demo. Guest accounts are deleted after one day.
+- Open two accounts in two tabs of the same browser.
 - Works on phones and laptops.
 
 ## How one message travels
@@ -58,7 +58,6 @@ client/src
 server
   server.js       starts Express and joins everything
   lib/socket.js   live connection: who is online, new message, typing, seen
-  lib/demo.js     guest login and the demo bot
   lib/db.js       MongoDB connection
   lib/settings.js names of the settings and keys
   models/         User and Message
@@ -102,7 +101,6 @@ Open http://localhost:5173. To check that the database and the photo keys are wo
 | --- | --- | --- |
 | POST | `/api/auth/signup` | Create an account |
 | POST | `/api/auth/login` | Login |
-| POST | `/api/auth/demo` | Enter as a guest |
 | GET | `/api/auth/check` | Who am I (uses the saved token) |
 | PUT | `/api/auth/update-profile` | Change name, bio, photo |
 | GET | `/api/messages/users` | People, with last message and unread count |

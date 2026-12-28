@@ -47,7 +47,8 @@ const ChatSidebar = () => {
             <button onClick={sync} className='mt-3 rounded-mine bg-violet px-5 py-2.5 font-medium'>Try again</button>
           </div>
         )}
-        {people?.length === 0 && <p className='px-3 py-6 text-white/65'>Nobody found with this name.</p>}
+        {users?.length === 0 && <p className='px-3 py-6 text-white/65'>Nobody else has an account yet. When a friend creates one, you will see them here.</p>}
+        {users?.length > 0 && people.length === 0 && <p className='px-3 py-6 text-white/65'>Nobody found with this name.</p>}
 
         <ul>{people?.map((person) => <Person key={person._id} person={person} />)}</ul>
       </div>

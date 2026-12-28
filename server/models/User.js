@@ -10,23 +10,15 @@ const userSchema = new mongoose.Schema(
 
     online: { type: Boolean, default: false },
     lastSeen: { type: Date },
-
-    isBot: { type: Boolean, default: false },
-    isGuest: { type: Boolean, default: false },
-    expiresAt: { type: Date }, // only for guests
   },
   { timestamps: true }
 );
 
-// MongoDB deletes a guest by itself when this time is over.
-userSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-
 // Fields that other people can see. Email and password are not here.
-userSchema.statics.PUBLIC = "fullName profilePic bio online lastSeen isBot isGuest";
+userSchema.statics.PUBLIC = "fullName profilePic bio online lastSeen";
 
-// Online means: connected, and we heard from the browser in the last 70 seconds. The bot is always online.
-export const isOnline = (user) =>
-  Boolean(user.isBot || (user.online && Date.now() - user.lastSeen < 70 * 1000));
+// Online means: connected, and we heard from the browser in the last 70 seconds.
+export const isOnline = (user) => Boolean(user.online && Date.now() - user.lastSeen < 70 * 1000);
 
 const User = mongoose.model("User", userSchema);
 

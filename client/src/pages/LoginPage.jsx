@@ -9,25 +9,21 @@ const LoginPage = () => {
   const { enter } = useContext(AuthContext)
   const [isNew, setIsNew] = useState(false)
   const [details, setDetails] = useState({ fullName: '', email: '', password: '' })
-  const [busy, setBusy] = useState('') // which button is working now
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const change = (event) => setDetails({ ...details, [event.target.name]: event.target.value })
 
-  const go = async (way) => {
-    setBusy(way)
+  const submit = async (event) => {
+    event.preventDefault()
+    setBusy(true)
     setError('')
     try {
-      await enter(way, way === 'demo' ? {} : details)
+      await enter(isNew ? 'signup' : 'login', details)
     } catch (problem) {
       setError(problem.message)
-      setBusy('')
+      setBusy(false)
     }
-  }
-
-  const submit = (event) => {
-    event.preventDefault()
-    go(isNew ? 'signup' : 'login')
   }
 
   const switchForm = (value) => {
@@ -50,15 +46,7 @@ const LoginPage = () => {
 
       <section className='flex items-center justify-center px-5 py-9 sm:px-12'>
         <div className='w-full max-w-md'>
-          <div className='rounded-theirs border-2 border-violet bg-white p-5'>
-            <p className='text-lg font-semibold'>Just want to try it?</p>
-            <p className='mt-1 text-soft'>Enter as a guest. A bot will answer you, so you can test it alone.</p>
-            <button onClick={() => go('demo')} disabled={busy !== ''} className='mt-4 w-full rounded-mine bg-violet px-5 py-3 font-semibold text-white transition hover:brightness-110 disabled:opacity-60'>
-              {busy === 'demo' ? 'Opening the demo...' : 'Try demo'}
-            </button>
-          </div>
-
-          <div className='mt-9 mb-5 flex gap-6 border-b border-line text-lg'>
+          <div className='mb-5 flex gap-6 border-b border-line text-lg'>
             {[['Login', false], ['Create account', true]].map(([name, value]) => (
               <button key={name} onClick={() => switchForm(value)} aria-pressed={isNew === value} className='-mb-px border-b-3 border-transparent pb-2.5 text-soft aria-pressed:border-violet aria-pressed:font-semibold aria-pressed:text-ink'>
                 {name}
@@ -85,8 +73,8 @@ const LoginPage = () => {
 
             {error && <p role='alert' className='rounded-xl bg-[#fdecec] px-4 py-3 text-[#a11b1b]'>{error}</p>}
 
-            <button disabled={busy !== ''} className='rounded-mine bg-plum px-5 py-3.5 font-semibold text-white transition hover:bg-plum-soft disabled:opacity-60'>
-              {busy === 'login' || busy === 'signup' ? 'Please wait...' : isNew ? 'Create account' : 'Login'}
+            <button disabled={busy} className='rounded-mine bg-violet px-5 py-3.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-60'>
+              {busy ? 'Please wait...' : isNew ? 'Create account' : 'Login'}
             </button>
           </form>
         </div>

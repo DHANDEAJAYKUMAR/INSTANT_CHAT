@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import Message from "../models/Message.js";
 import User, { isOnline } from "../models/User.js";
 import { savePhoto } from "../lib/cloudinary.js";
-import { answerFromBot, getBot } from "../lib/demo.js";
 import { sendOnlineUsers, sendToUser, setOnline } from "../lib/socket.js";
 import { AppError } from "../middleware/error.js";
 
@@ -15,14 +14,10 @@ const readId = (id) => {
 // Left side list: every person, with the last message and the number of unread messages.
 export const getUsers = async (req, res) => {
   const me = req.user;
-  await Promise.all([setOnline(me._id, true), getBot()]);
+  await setOnline(me._id, true);
   if (!isOnline(me)) await sendOnlineUsers(); // he just came, so tell the others
 
-  // Guests see guests, members see members, and everybody sees the bot.
-  const people = await User.find({
-    _id: { $ne: me._id },
-    $or: [{ isBot: true }, { isGuest: me.isGuest ? true : { $ne: true } }],
-  }).select(User.PUBLIC).lean();
+  const people = await User.find({ _id: { $ne: me._id } }).select(User.PUBLIC).lean();
 
   // Same idea as SQL: WHERE sender = me OR receiver = me, ORDER BY time, GROUP BY the other person
   const chats = await Message.aggregate([
@@ -82,7 +77,6 @@ export const sendMessage = async (req, res) => {
   const receiver = await User.findById(readId(req.params.id));
 
   if (!receiver) throw new AppError(404, "This person is not here now.");
-  if (!receiver.isBot && receiver.isGuest !== sender.isGuest) throw new AppError(403, "Guests can chat only with guests.");
 
   const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
   if (!text && !req.body?.image) throw new AppError(400, "Please type a message.");
@@ -94,7 +88,6 @@ export const sendMessage = async (req, res) => {
     receiverId: receiver._id,
     text,
     image: req.body.image ? await savePhoto(req.body.image) : "",
-    expiresAt: sender.expiresAt,
   });
 
   // 2. Send it live to the receiver's browser
@@ -102,8 +95,4 @@ export const sendMessage = async (req, res) => {
 
   // 3. Answer the sender
   res.json({ success: true, message });
-
-  if (receiver.isBot) {
-    answerFromBot(receiver, sender, message).catch((error) => console.error("Bot could not answer:", error.message));
-  }
 };

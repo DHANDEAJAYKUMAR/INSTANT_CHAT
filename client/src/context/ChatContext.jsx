@@ -13,6 +13,7 @@ const unique = (messages) => [...new Map(messages.map((message) => [message._id,
 // Keeps the people list, the open chat and its messages.
 export const ChatProvider = ({ children }) => {
   const { user, socket, request } = useContext(AuthContext)
+  const userId = user?._id
   const [users, setUsers] = useState(null) // null = still loading
   const [loadError, setLoadError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -21,6 +22,7 @@ export const ChatProvider = ({ children }) => {
 
   // Live events come at any time, so they need the newest selected id.
   const openId = useRef(null)
+  const knownIds = useRef(null) // people who are already in my list
 
   const changeUser = useCallback((id, change) => {
     setUsers((old) => old?.map((person) => (person._id === id ? { ...person, ...change(person) } : person)))
@@ -43,6 +45,7 @@ export const ChatProvider = ({ children }) => {
   const sync = useCallback(async () => {
     try {
       const data = await request('get', '/api/messages/users')
+      knownIds.current = data.users.map((person) => person._id)
       setUsers(data.users)
       setLoadError('')
 
@@ -92,9 +95,17 @@ export const ChatProvider = ({ children }) => {
     if (!socket) return
     let typingTimer
 
+    // Somebody who is not in my list has just created an account, so get the list again.
+    const checkNewPeople = (ids) => {
+      const known = knownIds.current
+      if (known && ids.some((id) => id !== userId && !known.includes(id))) sync()
+    }
+
     const onNewMessage = (message) => {
       const from = message.senderId
       const isOpen = from === openId.current
+
+      checkNewPeople([from])
 
       setTypingId((id) => (id === from ? null : id))
       if (isOpen) setMessages((old) => unique([...(old || []), message]))
@@ -114,10 +125,13 @@ export const ChatProvider = ({ children }) => {
       changeUser(id, (person) => ({ lastMessage: person.lastMessage && { ...person.lastMessage, seen: true } }))
     }
 
-    const onOnline = (ids) => setUsers((old) => old?.map((person) => {
-      const online = ids.includes(person._id)
-      return online === person.online ? person : { ...person, online, lastSeen: new Date() }
-    }))
+    const onOnline = (ids) => {
+      checkNewPeople(ids)
+      setUsers((old) => old?.map((person) => {
+        const online = ids.includes(person._id)
+        return online === person.online ? person : { ...person, online, lastSeen: new Date() }
+      }))
+    }
 
     const events = { connect: sync, newMessage: onNewMessage, typing: onTyping, messagesSeen: onSeen, getOnlineUsers: onOnline }
     for (const name in events) socket.on(name, events[name])
@@ -126,7 +140,7 @@ export const ChatProvider = ({ children }) => {
       clearTimeout(typingTimer)
       for (const name in events) socket.off(name, events[name])
     }
-  }, [socket, request, changeUser, markMineAsSeen, sync])
+  }, [socket, userId, request, changeUser, markMineAsSeen, sync])
 
   // Backup for the live connection. It also closes the connection when nobody is using the page.
   useEffect(() => {

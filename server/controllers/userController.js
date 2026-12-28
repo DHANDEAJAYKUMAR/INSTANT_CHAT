@@ -1,12 +1,11 @@
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import { savePhoto } from "../lib/cloudinary.js";
-import { createGuest } from "../lib/demo.js";
 import { createToken } from "../lib/token.js";
 import { AppError } from "../middleware/error.js";
 
 // What the browser gets about the logged in user. The password hash is never sent.
-const myDetails = ({ _id, fullName, email, profilePic, bio, isGuest }) => ({ _id, fullName, email, profilePic, bio, isGuest });
+const myDetails = ({ _id, fullName, email, profilePic, bio }) => ({ _id, fullName, email, profilePic, bio });
 
 const sendLogin = (res, user) => res.json({ success: true, user: myDetails(user), token: createToken(user._id) });
 
@@ -51,10 +50,6 @@ export const login = async (req, res) => {
   if (!isCorrect) throw new AppError(401, "The email or password is wrong.");
 
   sendLogin(res, user);
-};
-
-export const startDemo = async (req, res) => {
-  sendLogin(res, await createGuest());
 };
 
 export const checkAuth = (req, res) => {

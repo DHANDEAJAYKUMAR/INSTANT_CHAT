@@ -5,7 +5,7 @@ import ChatSidebar from '../components/ChatSidebar'
 import RightSidebar from '../components/RightSidebar'
 
 const HomePage = () => {
-  const { selectedUser } = useContext(ChatContext)
+  const { users, selectedUser } = useContext(ChatContext)
   const [showInfo, setShowInfo] = useState(false)
 
   return (
@@ -15,7 +15,7 @@ const HomePage = () => {
         <ChatContainer onInfo={() => setShowInfo(!showInfo)} />
       ) : (
         <div className='grid place-content-center justify-items-center gap-2 p-8 text-center max-md:hidden'>
-          <p className='rounded-theirs bg-white px-6 py-4 text-lg font-medium'>Choose a person on the left to start.</p>
+          <p className='rounded-theirs bg-white px-6 py-4 text-lg font-medium'>{users?.length === 0 ? 'Your chats will open here.' : 'Choose a person on the left to start.'}</p>
         </div>
       )}
       {selectedUser && showInfo && <RightSidebar onClose={() => setShowInfo(false)} />}

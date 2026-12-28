@@ -19,7 +19,7 @@ export const setOnline = (userId, online) => User.updateOne({ _id: userId }, { o
 
 // Tells every connected browser who is online.
 export const sendOnlineUsers = async () => {
-  const users = await User.find({ $or: [{ online: true }, { isBot: true }] });
+  const users = await User.find({ online: true });
   io.emit("getOnlineUsers", users.filter(isOnline).map((user) => user._id));
 };
 
