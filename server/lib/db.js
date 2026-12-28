@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import { AppError } from "../middleware/error.js";
-import { removeOldDemo } from "./cleanup.js";
 
 let connection;
 
@@ -17,7 +16,6 @@ export const connectDB = () => {
 
     connection = mongoose
       .connect(address, { dbName: databaseName(address), serverSelectionTimeoutMS: 8000 })
-      .then(removeOldDemo)
       .catch((error) => {
         connection = undefined;
         console.error("MongoDB is not connected:", error.message);
