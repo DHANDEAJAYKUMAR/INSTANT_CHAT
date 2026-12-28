@@ -1,83 +1,73 @@
-import cloudinary from "../lib/cloudinary.js";
-import { generateToken } from "../lib/utils.js";
-import User from "../models/User.js";
 import bcrypt from "bcryptjs";
+import User from "../models/User.js";
+import { savePhoto } from "../lib/cloudinary.js";
+import { createGuest } from "../lib/demo.js";
+import { createToken } from "../lib/token.js";
+import { AppError } from "../middleware/error.js";
 
-// SIGNUP
+// What the browser gets about the logged in user. The password hash is never sent.
+const myDetails = ({ _id, fullName, email, profilePic, bio, isGuest }) => ({ _id, fullName, email, profilePic, bio, isGuest });
+
+const sendLogin = (res, user) => res.json({ success: true, user: myDetails(user), token: createToken(user._id) });
+
+const readText = (value, name, maxLength) => {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) throw new AppError(400, `Please enter ${name}.`);
+  if (text.length > maxLength) throw new AppError(400, `Please keep ${name} below ${maxLength} letters.`);
+  return text;
+};
+
 export const signup = async (req, res) => {
-    const { fullName, email, password, bio } = req.body;
-    try {
-        if (!fullName || !email || !password || !bio) {
-            return res.json({ success: false, message: "Missing Details" });
-        }
+  const fullName = readText(req.body?.fullName, "your name", 50);
+  const email = readText(req.body.email, "your email", 100).toLowerCase();
+  const { password } = req.body;
 
-        const user = await User.findOne({ email });
-        if (user) {
-            return res.json({ success: false, message: "Account already exists" });
-        }
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new AppError(400, "Please enter a correct email.");
+  if (typeof password !== "string" || password.length < 6) throw new AppError(400, "The password needs at least 6 letters.");
 
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
+  if (await User.exists({ email })) throw new AppError(409, "This email already has an account. Please login.");
 
-        const newUser = await User.create({
-            fullName,
-            email,
-            password: hashedPassword,
-            bio
-        });
+  // Only the bcrypt hash is saved. Nobody can get the real password back from it.
+  const user = await User.create({
+    fullName,
+    email,
+    password: await bcrypt.hash(password, 10),
+    bio: "Hi, I am using Instant Chat.",
+  });
 
-        const token = generateToken(newUser._id);
-        res.json({ success: true, userData: newUser, token, message: "Account created successfully" });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
+  sendLogin(res, user);
 };
 
-// LOGIN
 export const login = async (req, res) => {
-    try {
-        const { email, password } = req.body;
-        const userData = await User.findOne({ email });
-        if (!userData) {
-            return res.json({ success: false, message: "User not found" });
-        }
+  const email = readText(req.body?.email, "your email", 100).toLowerCase();
+  const { password } = req.body;
+  if (typeof password !== "string" || !password) throw new AppError(400, "Please enter your password.");
 
-        const isPasswordCorrect = await bcrypt.compare(password, userData.password);
-        if (!isPasswordCorrect) {
-            return res.json({ success: false, message: "Invalid credentials" });
-        }
+  // Some old accounts were saved with capital letters in the email, so check both ways.
+  const user = await User.findOne({ email: { $in: [email, req.body.email.trim()] } });
+  const isCorrect = user && (await bcrypt.compare(password, user.password));
 
-        const token = generateToken(userData._id);
-        res.json({ success: true, userData, token, message: "Login successful" });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
+  // The same message for both cases, so nobody can check which emails have an account.
+  if (!isCorrect) throw new AppError(401, "The email or password is wrong.");
+
+  sendLogin(res, user);
 };
 
-// UPDATE PROFILE
+export const startDemo = async (req, res) => {
+  sendLogin(res, await createGuest());
+};
+
+export const checkAuth = (req, res) => {
+  res.json({ success: true, user: myDetails(req.user) });
+};
+
 export const updateProfile = async (req, res) => {
-    try {
-        const { profilePic, bio, fullName } = req.body;
-        const userId = req.user._id;
+  const { user } = req;
 
-        let updatedFields = { bio, fullName };
+  user.fullName = readText(req.body?.fullName, "your name", 50);
+  user.bio = readText(req.body.bio, "something about you", 150);
+  if (req.body.profilePic) user.profilePic = await savePhoto(req.body.profilePic);
+  await user.save();
 
-        if (profilePic && profilePic.startsWith("data:image/")) {
-            const upload = await cloudinary.uploader.upload(profilePic);
-            updatedFields.profilePic = upload.secure_url;
-        }
-
-        const updatedUser = await User.findByIdAndUpdate(
-            userId,
-            updatedFields,
-            { new: true }
-        );
-
-        res.json({ success: true, user: updatedUser });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
+  res.json({ success: true, user: myDetails(user) });
 };

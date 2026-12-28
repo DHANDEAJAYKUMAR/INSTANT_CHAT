@@ -1,25 +1,27 @@
 {
-  "name": "server",
-  "version": "1.0.0",
+  "name": "instant-chat-server",
+  "version": "2.0.0",
+  "description": "Instant Chat server: Express API, Socket.IO and MongoDB",
   "main": "server.js",
+  "type": "module",
   "scripts": {
-    "server": "nodemon server.js",
+    "dev": "node --watch server.js",
+    "server": "node --watch server.js",
     "start": "node server.js"
   },
-  "type": "module",
-  "keywords": [],
-  "author": "",
+  "author": "Ajay Kumar Dhande",
   "license": "ISC",
-  "description": "",
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
-    "bcryptjs": "^3.0.2",
-    "cloudinary": "^2.7.0",
-    "cors": "^2.8.5",
-    "dotenv": "^17.2.0",
-    "express": "^5.1.0",
-    "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.16.4",
-    "nodemon": "^3.1.10",
-    "socket.io": "^4.8.1"
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.12.1",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.7",
+    "socket.io": "^4.8.4"
   }
 }

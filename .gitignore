@@ -1,1 +1,12 @@
+# Installed packages and build output
 node_modules
+dist
+
+# Secret settings (keys and passwords). Only .env.example goes to GitHub.
+.env
+.env.*
+!.env.example
+
+.vercel
+.DS_Store
+*.log

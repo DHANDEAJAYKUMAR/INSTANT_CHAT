@@ -1,17 +1,26 @@
-
 import mongoose from "mongoose";
-import dotenv from "dotenv";
+import { AppError } from "../middleware/error.js";
 
-dotenv.config();
+let connection;
 
-export const connectDB = async () => {
-  try {
-    mongoose.connection.on('connected', () => console.log('MongoDB connected'));
-    await mongoose.connect(`${process.env.MONGODB_URI}/chat-app`, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
-  } catch (error) {
-    console.log("MongoDB connection error:", error);
+// An address with options, like ".../?retryWrites=true", opens MongoDB's default database, "test".
+// The first version of this site saved its accounts and messages like that, so we keep the same rule.
+// An address without options opens the database "chat-app".
+const databaseName = (address) => (address?.includes("?") ? undefined : "chat-app");
+
+// Connects to MongoDB once and uses the same connection for all requests.
+// If it fails, the next request tries again.
+export const connectDB = () => {
+  if (!connection) {
+    const address = process.env.MONGODB_URI;
+
+    connection = mongoose
+      .connect(address, { dbName: databaseName(address), serverSelectionTimeoutMS: 8000 })
+      .catch((error) => {
+        connection = undefined;
+        console.error("MongoDB is not connected:", error.message);
+        throw new AppError(503, "The database is not answering. Please try again after one minute.");
+      });
   }
+  return connection;
 };

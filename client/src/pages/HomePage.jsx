@@ -1,28 +1,26 @@
-import React, { useContext } from 'react';
-import Sidebar from '../components/ChatSidebar ';
-import ChatContainer from '../components/ChatContainer';
-import RightSidebar from '../components/RightSidebar';
-import { ChatContext } from '../../context/ChatContext';
-import ChatSidebar from '../components/ChatSidebar ';
+import { useContext, useState } from 'react'
+import { ChatContext } from '../context/ChatContext'
+import ChatContainer from '../components/ChatContainer'
+import ChatSidebar from '../components/ChatSidebar'
+import RightSidebar from '../components/RightSidebar'
 
 const HomePage = () => {
-  const { selectedUser } = useContext(ChatContext);
+  const { selectedUser } = useContext(ChatContext)
+  const [showInfo, setShowInfo] = useState(false)
 
   return (
-    <div className="w-full h-screen p-2 sm:px-[5%] sm:py-[2%]">
-      <div
-        className={`bg-white/10 backdrop-blur-xl border-2 border-gray-600 rounded-2xl overflow-hidden h-full grid grid-cols-1 relative ${
-          selectedUser
-            ? 'md:grid-cols-[1fr_1.5fr_1fr] xl:grid-cols-[1fr_2fr_1fr]'
-            : 'md:grid-cols-2'
-        }`}
-      >
-        <ChatSidebar />
-        <ChatContainer />
-        {selectedUser && <RightSidebar />}
-      </div>
-    </div>
-  );
-};
+    <main className={`grid h-dvh grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[21rem_minmax(0,1fr)] ${selectedUser && showInfo ? 'lg:grid-cols-[21rem_minmax(0,1fr)_19rem]' : ''}`}>
+      <ChatSidebar />
+      {selectedUser ? (
+        <ChatContainer onInfo={() => setShowInfo(!showInfo)} />
+      ) : (
+        <div className='grid place-content-center justify-items-center gap-2 p-8 text-center max-md:hidden'>
+          <p className='rounded-theirs bg-white px-6 py-4 text-lg font-medium'>Choose a person on the left to start.</p>
+        </div>
+      )}
+      {selectedUser && showInfo && <RightSidebar onClose={() => setShowInfo(false)} />}
+    </main>
+  )
+}
 
-export default HomePage;
+export default HomePage

@@ -1,102 +1,109 @@
+import mongoose from "mongoose";
 import Message from "../models/Message.js";
-import User from "../models/User.js";
-import cloudinary from "../lib/cloudinary.js";
-import { io, userSocketMap } from "../server.js";
+import User, { isOnline } from "../models/User.js";
+import { savePhoto } from "../lib/cloudinary.js";
+import { answerFromBot, getBot } from "../lib/demo.js";
+import { sendOnlineUsers, sendToUser, setOnline } from "../lib/socket.js";
+import { AppError } from "../middleware/error.js";
 
-// GET USERS FOR SIDEBAR
-export const getUserForSidebar = async (req, res) => {
-    try {
-        const userId = req.user._id;
-        const filteredUsers = await User.find({ _id: { $ne: userId } }).select("-password");
-
-        const unseenMessages = {};
-        const promises = filteredUsers.map(async (user) => {
-            const messages = await Message.find({
-                senderId: user._id,
-                receiverId: userId,
-                seen: false
-            });
-
-            if (messages.length > 0) {
-                unseenMessages[user._id] = messages.length;
-            }
-        });
-
-        await Promise.all(promises);
-
-        res.json({ success: true, users: filteredUsers, unseenMessages });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
+// The id in the address must be a real MongoDB id.
+const readId = (id) => {
+  if (!mongoose.isValidObjectId(id)) throw new AppError(400, "This person is not found.");
+  return id;
 };
 
-// GET MESSAGES BETWEEN TWO USERS
+// Left side list: every person, with the last message and the number of unread messages.
+export const getUsers = async (req, res) => {
+  const me = req.user;
+  await Promise.all([setOnline(me._id, true), getBot()]);
+  if (!isOnline(me)) await sendOnlineUsers(); // he just came, so tell the others
+
+  // Guests see guests, members see members, and everybody sees the bot.
+  const people = await User.find({
+    _id: { $ne: me._id },
+    $or: [{ isBot: true }, { isGuest: me.isGuest ? true : { $ne: true } }],
+  }).select(User.PUBLIC).lean();
+
+  // Same idea as SQL: WHERE sender = me OR receiver = me, ORDER BY time, GROUP BY the other person
+  const chats = await Message.aggregate([
+    { $match: { $or: [{ senderId: me._id }, { receiverId: me._id }] } },
+    { $sort: { createdAt: -1 } },
+    {
+      $group: {
+        _id: { $cond: [{ $eq: ["$senderId", me._id] }, "$receiverId", "$senderId"] },
+        lastMessage: { $first: "$$ROOT" },
+        // Unread = sent to me and seen is false
+        unseen: { $sum: { $cond: [{ $and: [{ $eq: ["$receiverId", me._id] }, { $eq: ["$seen", false] }] }, 1, 0] } },
+      },
+    },
+  ]);
+  const chatOf = Object.fromEntries(chats.map((chat) => [chat._id, chat]));
+
+  const users = people.map((person) => ({
+    ...person,
+    online: isOnline(person),
+    lastMessage: chatOf[person._id]?.lastMessage || null,
+    unseen: chatOf[person._id]?.unseen || 0,
+  }));
+
+  res.json({ success: true, users });
+};
+
+// Marks all messages of one person to me as seen, and tells that person.
+const markSeen = async (me, personId) => {
+  const { modifiedCount } = await Message.updateMany({ senderId: personId, receiverId: me, seen: false }, { seen: true });
+  if (modifiedCount) sendToUser(personId, "messagesSeen", me);
+};
+
+// Opens the chat with one person: the last 200 messages, oldest first.
 export const getMessages = async (req, res) => {
-    try {
-        const { id: selectedUserId } = req.params;
-        const myId = req.user._id;
+  const me = req.user._id;
+  const person = readId(req.params.id);
 
-        const messages = await Message.find({
-            $or: [
-                { senderId: myId, receiverId: selectedUserId },
-                { senderId: selectedUserId, receiverId: myId }
-            ]
-        }).sort({ createdAt: 1 }); 
+  await markSeen(me, person);
 
-        // Mark received messages as seen
-        await Message.updateMany(
-            { senderId: selectedUserId, receiverId: myId, seen: false },
-            { seen: true }
-        );
+  const messages = await Message.find({
+    $or: [
+      { senderId: me, receiverId: person },
+      { senderId: person, receiverId: me },
+    ],
+  }).sort({ createdAt: -1 }).limit(200);
 
-        res.json({ success: true, messages });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
+  res.json({ success: true, messages: messages.reverse() });
 };
 
-// MARK A SINGLE MESSAGE AS SEEN
-export const markMessageAsSeen = async (req, res) => {
-    try {
-        const { id } = req.params;
-        await Message.findByIdAndUpdate(id, { seen: true });
-        res.json({ success: true });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
+export const markAsSeen = async (req, res) => {
+  await markSeen(req.user._id, readId(req.params.id));
+  res.json({ success: true });
 };
 
-// SEND MESSAGE (TEXT / IMAGE)
 export const sendMessage = async (req, res) => {
-    try {
-        const { text, image } = req.body;
-        const receiverId = req.params.id;
-        const senderId = req.user._id;
+  const sender = req.user;
+  const receiver = await User.findById(readId(req.params.id));
 
-        let imageUrl = "";
-        if (image) {
-            const uploadResponse = await cloudinary.uploader.upload(image);
-            imageUrl = uploadResponse.secure_url;
-        }
+  if (!receiver) throw new AppError(404, "This person is not here now.");
+  if (!receiver.isBot && receiver.isGuest !== sender.isGuest) throw new AppError(403, "Guests can chat only with guests.");
 
-        const newMessage = await Message.create({
-            senderId,
-            receiverId,
-            text,
-            image: imageUrl
-        });
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (!text && !req.body?.image) throw new AppError(400, "Please type a message.");
+  if (text.length > 2000) throw new AppError(400, "Please keep the message below 2000 letters.");
 
-        const receiverSocketId = userSocketMap[receiverId];
-        if (receiverSocketId) {
-            io.to(receiverSocketId).emit("newMessage", newMessage);
-        }
+  // 1. Save in MongoDB
+  const message = await Message.create({
+    senderId: sender._id,
+    receiverId: receiver._id,
+    text,
+    image: req.body.image ? await savePhoto(req.body.image) : "",
+    expiresAt: sender.expiresAt,
+  });
 
-        res.json({ success: true, newMessage });
-    } catch (error) {
-        console.log(error.message);
-        res.json({ success: false, message: error.message });
-    }
+  // 2. Send it live to the receiver's browser
+  sendToUser(receiver._id, "newMessage", message);
+
+  // 3. Answer the sender
+  res.json({ success: true, message });
+
+  if (receiver.isBot) {
+    answerFromBot(receiver, sender, message).catch((error) => console.error("Bot could not answer:", error.message));
+  }
 };

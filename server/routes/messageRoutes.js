@@ -1,13 +1,14 @@
-
 import express from "express";
 import { protectRoute } from "../middleware/auth.js";
-import { getUserForSidebar, markMessageAsSeen, sendMessage, getMessages } from "../controllers/messageController.js";
+import { getMessages, getUsers, markAsSeen, sendMessage } from "../controllers/messageController.js";
 
+const messageRouter = express.Router();
 
-const messageRouter=express.Router();
-messageRouter.get("/users",protectRoute,getUserForSidebar);
-messageRouter.get("/:id",protectRoute,getMessages);
-messageRouter.put("/mark/:id", protectRoute, markMessageAsSeen);
-messageRouter.post("/send/:id",protectRoute,sendMessage);
+messageRouter.use(protectRoute);
+
+messageRouter.get("/users", getUsers);
+messageRouter.get("/:id", getMessages);
+messageRouter.put("/seen/:id", markAsSeen);
+messageRouter.post("/send/:id", sendMessage);
 
 export default messageRouter;

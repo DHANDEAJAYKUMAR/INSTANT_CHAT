@@ -1,146 +1,98 @@
-import React, { useState, useContext } from 'react';
-import assets from '../assets/assets';
-import { AuthContext } from '../../context/AuthContext';
+import { useContext, useState } from 'react'
+import { AuthContext } from '../context/AuthContext'
+import Logo from '../components/Logo'
+import SampleChat from '../components/SampleChat'
+
+const boxLook = 'w-full rounded-xl border border-line bg-white px-4 py-3 font-normal outline-none focus:border-violet'
 
 const LoginPage = () => {
-  const [currState, setCurrState] = useState("Sign up");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [bio, setBio] = useState("");
-  const [profilePic, setProfilePic] = useState(null);
-  const [isDataSubmitted, setIsDataSubmitted] = useState(false);
+  const { enter } = useContext(AuthContext)
+  const [isNew, setIsNew] = useState(false)
+  const [details, setDetails] = useState({ fullName: '', email: '', password: '' })
+  const [busy, setBusy] = useState('') // which button is working now
+  const [error, setError] = useState('')
 
-  const { login } = useContext(AuthContext);
+  const change = (event) => setDetails({ ...details, [event.target.name]: event.target.value })
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) setProfilePic(file);
-  };
-
-  const onSubmitHandler = async (event) => {
-    event.preventDefault();
-
-    if (currState === 'Sign up' && !isDataSubmitted) {
-      setIsDataSubmitted(true);
-      return;
+  const go = async (way) => {
+    setBusy(way)
+    setError('')
+    try {
+      await enter(way, way === 'demo' ? {} : details)
+    } catch (problem) {
+      setError(problem.message)
+      setBusy('')
     }
+  }
 
-    let profilePicBase64 = null;
-    if (profilePic) {
-      const reader = new FileReader();
-      reader.readAsDataURL(profilePic);
-      await new Promise((resolve) => {
-        reader.onload = () => {
-          profilePicBase64 = reader.result;
-          resolve();
-        };
-      });
-    }
+  const submit = (event) => {
+    event.preventDefault()
+    go(isNew ? 'signup' : 'login')
+  }
 
-    login(
-      currState === "Sign up" ? 'signup' : 'login',
-      { fullName, email, password, bio, profilePic: profilePicBase64 }
-    );
-  };
+  const switchForm = (value) => {
+    setIsNew(value)
+    setError('')
+  }
 
   return (
-    <div className='min-h-screen bg-cover bg-center flex items-center justify-center gap-8 sm:justify-evenly max-sm:flex-col backdrop-blur-2xl'>
-      <img src={assets.logo_big} alt="" className='w-[min(30vw,250px)]' />
+    <main className='grid min-h-dvh lg:grid-cols-[1.15fr_1fr]'>
+      <section className='flex flex-col bg-plum px-6 pt-6 pb-8 text-white sm:px-12 lg:p-14'>
+        <Logo big />
+        <div className='my-auto w-full max-w-xl max-lg:pt-8'>
+          <h1 className='text-3xl leading-[1.12] font-bold tracking-[-0.025em] text-balance sm:text-5xl'>
+            Messages arrive the moment you send them
+          </h1>
+          <p className='mt-4 max-w-md text-lg text-white/75'>One-to-one chat with photos, online status and unread count. No page refresh.</p>
+          <div className='mt-10 max-w-md max-lg:hidden'><SampleChat /></div>
+        </div>
+      </section>
 
-      <form onSubmit={onSubmitHandler} className='border-2 bg-white/8 text-white border-gray-500 p-6 flex flex-col gap-6 rounded-lg shadow-lg'>
-        <h2 className='font-medium text-2xl flex justify-between items-center'>
-          {currState}
-          {isDataSubmitted && <img onClick={() => setIsDataSubmitted(false)} src={assets.arrow_icon} alt="" className='w-5 cursor-pointer' />}
-        </h2>
+      <section className='flex items-center justify-center px-5 py-9 sm:px-12'>
+        <div className='w-full max-w-md'>
+          <div className='rounded-theirs border-2 border-violet bg-white p-5'>
+            <p className='text-lg font-semibold'>Just want to try it?</p>
+            <p className='mt-1 text-soft'>Enter as a guest. A bot will answer you, so you can test it alone.</p>
+            <button onClick={() => go('demo')} disabled={busy !== ''} className='mt-4 w-full rounded-mine bg-violet px-5 py-3 font-semibold text-white transition hover:brightness-110 disabled:opacity-60'>
+              {busy === 'demo' ? 'Opening the demo...' : 'Try demo'}
+            </button>
+          </div>
 
-        {currState === "Sign up" && !isDataSubmitted && (
-          <input
-            onChange={(e) => setFullName(e.target.value)}
-            value={fullName}
-            type="text"
-            className='p-2 border border-gray-500 rounded-md focus:outline-none'
-            placeholder='Full Name'
-            required
-          />
-        )}
+          <div className='mt-9 mb-5 flex gap-6 border-b border-line text-lg'>
+            {[['Login', false], ['Create account', true]].map(([name, value]) => (
+              <button key={name} onClick={() => switchForm(value)} aria-pressed={isNew === value} className='-mb-px border-b-3 border-transparent pb-2.5 text-soft aria-pressed:border-violet aria-pressed:font-semibold aria-pressed:text-ink'>
+                {name}
+              </button>
+            ))}
+          </div>
 
-        {!isDataSubmitted && (
-          <>
-            <input
-              onChange={(e) => setEmail(e.target.value)}
-              value={email}
-              type="email"
-              placeholder='Email Address'
-              required
-              className='p-2 border border-gray-500 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500'
-            />
-            <input
-              onChange={(e) => setPassword(e.target.value)}
-              value={password}
-              type="password"
-              placeholder='Password'
-              required
-              className='p-2 border border-gray-500 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500'
-            />
-          </>
-        )}
-
-        {currState === "Sign up" && isDataSubmitted && (
-          <>
-            <textarea
-              onChange={(e) => setBio(e.target.value)}
-              value={bio}
-              rows={4}
-              className='p-2 border border-gray-500 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500'
-              placeholder='Provide a short bio...'
-              required
-            ></textarea>
-
-            <label className='flex items-center gap-2 text-sm cursor-pointer'>
-              <input
-                type="file"
-                accept=".jpg, .jpeg, .png"
-                onChange={handleImageUpload}
-                hidden
-              />
-              <img
-                src={profilePic ? URL.createObjectURL(profilePic) : assets.avatar_icon}
-                alt="Preview"
-                className="w-10 h-10 rounded-full border"
-              />
-              Upload Profile Photo (optional)
+          <form onSubmit={submit} className='grid gap-4'>
+            {isNew && (
+              <label className='grid gap-1.5 font-medium'>
+                Your name
+                <input name='fullName' value={details.fullName} onChange={change} required maxLength={50} autoComplete='name' className={boxLook} />
+              </label>
+            )}
+            <label className='grid gap-1.5 font-medium'>
+              Email
+              <input name='email' type='email' value={details.email} onChange={change} required maxLength={100} autoComplete='email' className={boxLook} />
             </label>
-          </>
-        )}
+            <label className='grid gap-1.5 font-medium'>
+              Password
+              <input name='password' type='password' value={details.password} onChange={change} required minLength={isNew ? 6 : undefined} autoComplete={isNew ? 'new-password' : 'current-password'} className={boxLook} />
+              {isNew && <span className='text-sm font-normal text-soft'>At least 6 letters. It is saved only as a bcrypt hash.</span>}
+            </label>
 
-        <button type='submit' className='py-3 bg-gradient-to-r from-purple-400 to-violet-600 text-white rounded-md cursor-pointer'>
-          {currState === "Sign up" ? (isDataSubmitted ? "Finish" : "Create Account") : "Login Now"}
-        </button>
+            {error && <p role='alert' className='rounded-xl bg-[#fdecec] px-4 py-3 text-[#a11b1b]'>{error}</p>}
 
-        <div className='flex items-center gap-2 text-sm text-gray-500'>
-          <input type="checkbox" />
-          <p>Agree to the terms of use & privacy policy.</p>
+            <button disabled={busy !== ''} className='rounded-mine bg-plum px-5 py-3.5 font-semibold text-white transition hover:bg-plum-soft disabled:opacity-60'>
+              {busy === 'login' || busy === 'signup' ? 'Please wait...' : isNew ? 'Create account' : 'Login'}
+            </button>
+          </form>
         </div>
+      </section>
+    </main>
+  )
+}
 
-        <div className='flex flex-col gap-2'>
-          {currState === "Sign up" ? (
-            <p className='text-sm text-gray-600'>
-              Already have an account? <span
-                onClick={() => { setCurrState("Login"); setIsDataSubmitted(false); }}
-                className='font-medium text-violet-500 cursor-pointer'>Login here</span>
-            </p>
-          ) : (
-            <p className='text-sm text-gray-600'>
-              Create an account <span
-                onClick={() => { setCurrState("Sign up"); setIsDataSubmitted(false); }}
-                className='font-medium text-violet-500 cursor-pointer'>Click here</span>
-            </p>
-          )}
-        </div>
-      </form>
-    </div>
-  );
-};
-
-export default LoginPage;
+export default LoginPage
