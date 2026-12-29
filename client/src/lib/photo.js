@@ -25,14 +25,13 @@ export const readPhoto = async (file, maxSide = 1280) => {
 export const copyPhoto = (link) => navigator.clipboard.write([new ClipboardItem({ 'image/png': readAsPng(link) })])
 
 const readAsPng = async (link) => {
-  const picture = new Image()
-  picture.crossOrigin = 'anonymous' // the photo is on another website (Cloudinary)
-  picture.src = link
-  await picture.decode()
+  // The photo is on another website (Cloudinary). "reload" asks for it again, with permission to use it on a canvas.
+  const answer = await fetch(link, { cache: 'reload' })
+  const picture = await createImageBitmap(await answer.blob())
 
   const canvas = document.createElement('canvas')
-  canvas.width = picture.naturalWidth
-  canvas.height = picture.naturalHeight
+  canvas.width = picture.width
+  canvas.height = picture.height
   canvas.getContext('2d').drawImage(picture, 0, 0)
 
   return new Promise((done) => canvas.toBlob(done, 'image/png'))
