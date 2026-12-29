@@ -7,6 +7,9 @@ const messageSchema = new mongoose.Schema(
     text: { type: String, default: "" },
     image: { type: String, default: "" }, // Cloudinary link
     seen: { type: Boolean, default: false },
+    replyTo: { type: mongoose.Schema.Types.ObjectId, ref: "Message" }, // the message that this one answers
+    forwarded: { type: Boolean, default: false },
+    hiddenFor: { type: [mongoose.Schema.Types.ObjectId], select: false }, // people who pressed "Delete for me"
   },
   { timestamps: true }
 );

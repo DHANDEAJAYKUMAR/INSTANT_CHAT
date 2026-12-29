@@ -3,15 +3,10 @@ import { Link } from 'react-router-dom'
 import { LogOut, Search } from 'lucide-react'
 import { AuthContext } from '../context/AuthContext'
 import { ChatContext } from '../context/ChatContext'
+import { newestFirst } from '../lib/people'
 import { shortTime } from '../lib/time'
 import Avatar from './Avatar'
 import Logo from './Logo'
-
-// People with new messages come first, like any chat app.
-const newestFirst = (a, b) => {
-  const timeOf = (person) => new Date(person.lastMessage?.createdAt || 0).getTime()
-  return timeOf(b) - timeOf(a) || Number(b.online) - Number(a.online) || a.fullName.localeCompare(b.fullName)
-}
 
 const ChatSidebar = () => {
   const { user, logout } = useContext(AuthContext)

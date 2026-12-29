@@ -1,9 +1,10 @@
-import { useContext } from 'react'
-import { X } from 'lucide-react'
+import { useContext, useState } from 'react'
+import toast from 'react-hot-toast'
+import { Trash2, X } from 'lucide-react'
 import { ChatContext } from '../context/ChatContext'
 import Avatar from './Avatar'
 
-// About the other person: photo, bio and the photos shared in this chat.
+// About the other person: photo, bio, the photos shared in this chat, and "Clear chat".
 const RightSidebar = ({ onClose }) => {
   const { selectedUser, messages } = useContext(ChatContext)
   const photos = (messages || []).filter((message) => message.image && !message.sending).reverse()
@@ -29,7 +30,39 @@ const RightSidebar = ({ onClose }) => {
           </li>
         ))}
       </ul>
+
+      {messages?.length > 0 && <ClearChat key={selectedUser._id} onDone={onClose} />}
     </aside>
+  )
+}
+
+// Asks once before clearing, because a cleared chat cannot come back.
+const ClearChat = ({ onDone }) => {
+  const { clearChat } = useContext(ChatContext)
+  const [isAsking, setIsAsking] = useState(false)
+
+  const clear = async () => {
+    if (!await clearChat()) return
+    toast.success('Chat cleared')
+    onDone()
+  }
+
+  if (!isAsking) {
+    return (
+      <button onClick={() => setIsAsking(true)} className='mt-8 -ml-3 flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-medium text-danger hover:bg-paper'>
+        <Trash2 className='size-5' />Clear chat
+      </button>
+    )
+  }
+
+  return (
+    <div className='mt-8 rounded-theirs bg-paper p-4'>
+      <p>This deletes all messages of this chat from your side. The other person still has them.</p>
+      <div className='mt-4 flex gap-2'>
+        <button onClick={clear} className='rounded-mine bg-danger px-4 py-2.5 font-medium text-white hover:brightness-110'>Clear chat</button>
+        <button onClick={() => setIsAsking(false)} className='rounded-mine px-4 py-2.5 font-medium hover:bg-white'>Cancel</button>
+      </div>
+    </div>
   )
 }
 

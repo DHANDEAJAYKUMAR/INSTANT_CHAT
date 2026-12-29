@@ -1,17 +1,38 @@
-import { useContext, useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Info } from 'lucide-react'
 import { AuthContext } from '../context/AuthContext'
 import { ChatContext } from '../context/ChatContext'
 import { clock, dayName } from '../lib/time'
 import Avatar from './Avatar'
 import Bubble from './Bubble'
+import ForwardBox from './ForwardBox'
 import MessageBox from './MessageBox'
+import MessageMenu from './MessageMenu'
+import Quote from './Quote'
 
 const ChatContainer = ({ onInfo }) => {
   const { user } = useContext(AuthContext)
   const { selectedUser, openChat, messages, typingId } = useContext(ChatContext)
+  const [replyId, setReplyId] = useState(null)
+  const [forwarding, setForwarding] = useState(null) // the message that I want to forward
   const list = useRef(null)
+  const input = useRef(null)
   const isTyping = typingId === selectedUser._id
+
+  // If that message is deleted while I am typing, nothing is found here, so the reply also closes.
+  const replyTo = messages?.find((message) => message._id === replyId)
+
+  const reply = (message) => {
+    setReplyId(message._id)
+    input.current.focus()
+  }
+
+  // Click on the old message inside a reply: go up to it and light it for a moment.
+  const goTo = (message) => {
+    const bubble = document.getElementById(message._id)
+    bubble?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    bubble?.animate([{ boxShadow: '0 0 0 5px #ffd25e' }, { boxShadow: '0 0 0 5px #ffd25e', offset: 0.6 }, { boxShadow: '0 0 0 5px transparent' }], 1800)
+  }
 
   // Show the newest message. If the user is reading old messages above, do not disturb.
   const goDown = (always) => {
@@ -21,10 +42,10 @@ const ChatContainer = ({ onInfo }) => {
   }
 
   const lastMessage = messages?.at(-1)
-  const isMine = lastMessage?.senderId === user._id
+  const isSending = Boolean(lastMessage?.sending)
 
-  useEffect(() => goDown(true), [selectedUser._id, messages === null]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => goDown(isMine), [lastMessage?._id, isMine, isTyping])
+  useEffect(() => goDown(true), [messages === null]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => goDown(isSending), [lastMessage?._id, isSending, isTyping, replyTo?._id])
 
   return (
     <section className='flex h-dvh min-h-0 min-w-0 flex-col'>
@@ -46,11 +67,22 @@ const ChatContainer = ({ onInfo }) => {
           {messages?.map((message, index) => {
             const day = dayName(message.createdAt)
             const isNewDay = index === 0 || day !== dayName(messages[index - 1].createdAt)
+            const isMine = message.senderId === user._id
 
             return (
               <li key={message._id}>
                 {isNewDay && <p className='my-4 text-center text-sm text-soft'>{day}</p>}
-                <Bubble message={message} isMine={message.senderId === user._id} onPhotoLoad={() => goDown(false)} />
+                <Bubble
+                  message={message}
+                  isMine={isMine}
+                  onPhotoLoad={() => goDown(false)}
+                  quote={message.replyTo && (
+                    <button onClick={() => goTo(message.replyTo)} aria-label='Go to the old message' className='mb-1.5 block w-full min-w-40 pointer-coarse:min-w-45 pointer-coarse:pr-5'>
+                      <Quote message={message.replyTo} onViolet={isMine} />
+                    </button>
+                  )}
+                  menu={!message.sending && <MessageMenu message={message} isMine={isMine} onReply={() => reply(message)} onForward={() => setForwarding(message)} />}
+                />
               </li>
             )
           })}
@@ -62,7 +94,8 @@ const ChatContainer = ({ onInfo }) => {
         </ol>
       </div>
 
-      <MessageBox key={selectedUser._id} />
+      <MessageBox input={input} replyTo={replyTo} setReplyId={setReplyId} />
+      {forwarding && <ForwardBox message={forwarding} onClose={() => setForwarding(null)} />}
     </section>
   )
 }

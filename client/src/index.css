@@ -14,6 +14,7 @@
   --color-line: #e2d9f2;
   --color-gold: #ffd25e;
   --color-live: #21c07a;
+  --color-danger: #c2264b;
 
   /* Every button and box has one sharp corner, like a chat bubble. */
   --radius-mine: 18px 18px 4px 18px;

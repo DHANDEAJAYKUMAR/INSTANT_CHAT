@@ -20,3 +20,20 @@ export const readPhoto = async (file, maxSide = 1280) => {
 
   return canvas.toDataURL('image/jpeg', 0.82)
 }
+
+// Puts a photo in the clipboard. Browsers accept only PNG there, so first draw the photo on a canvas.
+export const copyPhoto = (link) => navigator.clipboard.write([new ClipboardItem({ 'image/png': readAsPng(link) })])
+
+const readAsPng = async (link) => {
+  const picture = new Image()
+  picture.crossOrigin = 'anonymous' // the photo is on another website (Cloudinary)
+  picture.src = link
+  await picture.decode()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = picture.naturalWidth
+  canvas.height = picture.naturalHeight
+  canvas.getContext('2d').drawImage(picture, 0, 0)
+
+  return new Promise((done) => canvas.toBlob(done, 'image/png'))
+}

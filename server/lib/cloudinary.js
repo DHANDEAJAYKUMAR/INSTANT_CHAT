@@ -23,3 +23,15 @@ export const savePhoto = async (photo) => {
     throw new AppError(502, "The photo could not be uploaded. Please try another photo.");
   }
 };
+
+// Deletes a photo from Cloudinary. Its link looks like this: https://.../v12345/instant-chat/abc.jpg
+export const deletePhoto = async (link) => {
+  const photoId = link.match(/instant-chat\/[^./]+/)?.[0];
+  if (!photoId) return;
+
+  try {
+    await cloudinary.uploader.destroy(photoId, { invalidate: true });
+  } catch (error) {
+    console.error("Photo delete failed:", error.http_code || "", error.message);
+  }
+};
